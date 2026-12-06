@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">
+                    <i class="bi bi-cpu-fill text-primary me-2"></i>Predicted vs Previous Exam Marks
+                </h2>
+                <a href="{{ url_for('predict_performance') }}" class="btn btn-primary btn-sm">Run Prediction</a>
+            </div>
+            <div class="card-body">
+                <div class="chart-container" style="height: 270px;">
+                    <canvas id="predictionComparisonChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">
+                    <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Early Warning Alerts
+                </h2>
+                <span class="badge bg-danger-subtle text-danger">{{ early_warning_students|length }} Flagged</span>
+            </div>
+            <div class="card-body">
+                {% if early_warning_students %}
+                <div class="list-group list-group-flush">
+                    {% for item in early_warning_students %}
+                    <div class="list-group-item px-0">
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <div>
+                                <div class="fw-semibold">{{ item.student.student_name }} ({{ item.student.student_id }})</div>
+                                <div class="small text-muted">
+                                    Exam: {{ item.student.previous_exam_marks }}% | Attendance: {{ item.student.attendance_percentage }}%
+                                </div>
+                            </div>
+                            <span class="badge {{ item.warning.risk_badge_class }}">{{ item.warning.risk_level }}</span>
+                        </div>
+                        <ul class="small text-muted mb-2 ps-3">
+                            {% for w in item.warning.warnings[:2] %}
+                            <li><strong>{{ w.title }}:</strong> {{ w.message }}</li>
+                            {% endfor %}
+                        </ul>
+                        <a href="{{ url_for('student_detail', record_id=item.student.id) }}" class="btn btn-outline-primary btn-sm">Inspect Profile</a>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="alert alert-success mb-0">All assigned students are currently On Track.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom py-3">
+        <h2 class="h6 fw-bold text-primary-dark mb-0">Assigned Cohort Predictions &amp; Recommendations</h2>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Prev. Exam</th>
+                        <th>Latest Predicted</th>
+                        <th>Risk Status</th>
+                        <th>Focus Subjects</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in students %}
+                    {% set pred = latest_predictions.get(s.id) %}
+                    {% set bundle = student_analytics.get(s.id) %}
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">{{ s.student_name }}</div>
+                            <div class="small text-muted">{{ s.student_id }} &bull; {{ s.class_name }}</div>
+                        </td>
+                        <td>{{ s.previous_exam_marks }}%</td>
+                        <td>
+                            {% if pred %}
+                                <span class="fw-bold">{{ pred.predicted_final_marks }}/100</span>
+                            {% else %}
+                                <span class="text-muted small">Not predicted</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if bundle %}
+                                <span class="badge {{ bundle.warning.risk_badge_class }}">{{ bundle.warning.risk_level }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if bundle and bundle.subject_summary %}
+                                {% set weak_subs = bundle.subject_summary | selectattr('avg_percentage', 'lt', 75.0) | list %}
+                                {% for ws in weak_subs[:2] %}
+                                    <span class="badge bg-warning-subtle text-warning-emphasis me-1">{{ ws.subject_name }} ({{ ws.avg_percentage }}%)</span>
+                                {% else %}
+                                    <span class="text-success small">No weak subjects</span>
+                                {% endfor %}
+                            {% else %}
+                                <span class="text-success small">No weak subjects</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a href="{{ url_for('predict_performance', student_record_id=s.id) }}" class="btn btn-primary btn-sm">Predict</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script id="predictionChartData" type="application/json">{{ comparison_chart_data | tojson }}</script>
+{% endblock %}

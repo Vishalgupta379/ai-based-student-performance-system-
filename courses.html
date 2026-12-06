@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-primary text-white py-3">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-book-half me-2"></i>Add Subject</h2>
+            </div>
+            <form method="POST" action="{{ url_for('admin_courses_page') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="add_subject">
+                <div class="card-body">
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Subject Code</label>
+                            <input type="text" name="subject_code" class="form-control" placeholder="e.g. CS205" required>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label small fw-semibold">Subject Name</label>
+                            <input type="text" name="subject_name" class="form-control" placeholder="e.g. Operating Systems" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm mt-3">Save Subject</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">Registered Subjects ({{ subjects | length }})</h2>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light"><tr><th>Code</th><th>Subject Name</th></tr></thead>
+                        <tbody>
+                            {% for sub in subjects %}
+                            <tr>
+                                <td><span class="badge bg-primary-subtle text-primary">{{ sub.subject_code }}</span></td>
+                                <td class="fw-medium">{{ sub.subject_name }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-primary text-white py-3">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-diagram-3-fill me-2"></i>Add Course / Class</h2>
+            </div>
+            <form method="POST" action="{{ url_for('admin_courses_page') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="add_course">
+                <div class="card-body">
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Course Code</label>
+                            <input type="text" name="course_code" class="form-control" placeholder="e.g. CRS104" required>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label small fw-semibold">Course Name</label>
+                            <input type="text" name="course_name" class="form-control" placeholder="e.g. B.Sc CS" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Full Class / Year Label</label>
+                            <input type="text" name="class_name" class="form-control" placeholder="e.g. B.Sc CS - Year 4" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm mt-3">Save Class</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">Registered Courses &amp; Classes ({{ courses | length }})</h2>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light"><tr><th>Code</th><th>Course</th><th>Class Label</th></tr></thead>
+                        <tbody>
+                            {% for c in courses %}
+                            <tr>
+                                <td><span class="badge bg-info-subtle text-info-emphasis">{{ c.course_code }}</span></td>
+                                <td>{{ c.course_name }}</td>
+                                <td class="fw-medium">{{ c.class_name }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

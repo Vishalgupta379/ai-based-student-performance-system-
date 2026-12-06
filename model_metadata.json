@@ -1,0 +1,58 @@
+{
+  "selected_model": "Linear Regression",
+  "feature_columns": [
+    "previous_exam_marks",
+    "attendance_percentage",
+    "assignment_marks",
+    "study_hours_per_week",
+    "course_domain"
+  ],
+  "numerical_features": [
+    "previous_exam_marks",
+    "attendance_percentage",
+    "assignment_marks",
+    "study_hours_per_week"
+  ],
+  "categorical_features": [
+    "course_domain"
+  ],
+  "target_column": "final_exam_marks",
+  "preprocessing": {
+    "linear_regression": "MedianImputer + StandardScaler (numeric), MostFrequentImputer + OneHotEncoder (categorical)",
+    "random_forest": "MedianImputer unscaled (numeric), MostFrequentImputer + OneHotEncoder (categorical)",
+    "leakage_prevention": "Excluded G3/final_exam_marks from inputs; separated public UCI dataset from live SQLite records",
+    "report": {
+      "raw_records": 1044,
+      "raw_missing_values": 0,
+      "outlier_zero_g3_removed": 53,
+      "absence_99th_percentile_cap": 26.0,
+      "duplicates_removed": 121,
+      "clean_records": 870
+    }
+  },
+  "data_source": "UCI Student Performance Dataset (ID 320, Cortez & Silva) - https://archive.ics.uci.edu/dataset/320/student+performance",
+  "dataset_version": "UCI ID 320 (student-mat.csv + student-por.csv, G3 > 0 active exam takers)",
+  "is_synthetic_demo": false,
+  "total_records": 870,
+  "train_records": 696,
+  "test_records": 174,
+  "evaluation_metrics": {
+    "Linear Regression": {
+      "mae": 3.5045,
+      "rmse": 4.4588,
+      "r2": 0.9178,
+      "cv_r2_mean": 0.8984,
+      "cv_r2_std": 0.0353
+    },
+    "Random Forest Regressor": {
+      "mae": 3.5749,
+      "rmse": 4.6134,
+      "r2": 0.912,
+      "cv_r2_mean": 0.8852,
+      "cv_r2_std": 0.0356
+    }
+  },
+  "scikit_learn_version": "1.6.1",
+  "joblib_version": "1.5.3",
+  "trained_at_utc": "2026-11-30T07:03:47.934375+00:00"
+}

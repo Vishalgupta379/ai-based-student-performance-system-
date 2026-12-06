@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-primary text-white py-3">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-person-plus-fill me-2"></i>Create Teacher Account</h2>
+            </div>
+            <form method="POST" action="{{ url_for('users_management') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="create_user">
+                <input type="hidden" name="role" value="teacher">
+                <input type="hidden" name="next" value="admin_teachers_page">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Teacher Username</label>
+                        <input type="text" name="username" class="form-control" placeholder="e.g. prof_sharma" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Password (min 6 chars)</label>
+                        <input type="password" name="password" class="form-control" minlength="6" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Create Teacher Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">Assign Students &amp; Subjects to Teachers</h2>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <form method="POST" action="{{ url_for('users_management') }}" class="border rounded p-3 h-100">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="link_teacher">
+                            <input type="hidden" name="next" value="admin_teachers_page">
+                            <div class="fw-semibold small text-primary-dark mb-2">Authorize Teacher for Student</div>
+                            <div class="mb-2">
+                                <label class="form-label small">Teacher</label>
+                                <select name="teacher_user_id" class="form-select form-select-sm" required>
+                                    {% for t in teachers %}
+                                    <option value="{{ t.id }}">{{ t.username }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small">Student</label>
+                                <select name="student_record_id" class="form-select form-select-sm" required>
+                                    {% for s in students %}
+                                    <option value="{{ s.id }}">{{ s.student_id }} - {{ s.student_name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-outline-primary btn-sm w-100">Assign Student</button>
+                        </form>
+                    </div>
+
+                    <div class="col-md-6">
+                        <form method="POST" action="{{ url_for('users_management') }}" class="border rounded p-3 h-100">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="link_teacher_subject">
+                            <input type="hidden" name="next" value="admin_teachers_page">
+                            <div class="fw-semibold small text-primary-dark mb-2">Assign Subject to Teacher</div>
+                            <div class="mb-2">
+                                <label class="form-label small">Teacher</label>
+                                <select name="teacher_user_id" class="form-select form-select-sm" required>
+                                    {% for t in teachers %}
+                                    <option value="{{ t.id }}">{{ t.username }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small">Subject</label>
+                                <select name="subject_id" class="form-select form-select-sm" required>
+                                    {% for sub in all_subjects %}
+                                    <option value="{{ sub.id }}">{{ sub.subject_code }} - {{ sub.subject_name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-outline-primary btn-sm w-100">Assign Subject</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+        <h2 class="h6 fw-bold text-primary-dark mb-0">Registered Teachers &amp; Scope</h2>
+        <a href="{{ url_for('users_management') }}" class="btn btn-outline-secondary btn-sm">All User Accounts</a>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Teacher Username</th>
+                        <th>Assigned Subjects</th>
+                        <th>Authorized Students</th>
+                        <th>Created</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in teachers %}
+                    <tr>
+                        <td class="fw-semibold text-primary">{{ t.username }}</td>
+                        <td>
+                            {% for sub in teacher_subject_links.get(t.id, []) %}
+                            <span class="badge bg-primary-subtle text-primary me-1">{{ sub.subject_code }}</span>
+                            {% else %}
+                            <span class="text-muted small">None assigned</span>
+                            {% endfor %}
+                        </td>
+                        <td>
+                            {% for st in teacher_links.get(t.id, []) %}
+                            <span class="badge bg-light text-dark border me-1">{{ st.student_id }} - {{ st.student_name }}</span>
+                            {% else %}
+                            <span class="text-muted small">None assigned</span>
+                            {% endfor %}
+                        </td>
+                        <td class="small text-muted">{{ t.created_at }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="text-center py-4 text-muted">No teacher accounts found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

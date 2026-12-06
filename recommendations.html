@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if not selected_child %}
+<div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-5 text-muted">No child record is linked to your parent account.</div>
+</div>
+{% else %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="h5 fw-bold text-primary-dark mb-1">
+                {{ selected_child.student_name }} ({{ selected_child.student_id }}) &mdash; Study Recommendations
+            </h2>
+            <div class="small text-muted">Personalized study plan generated from your child's weak subjects, attendance, and exam results.</div>
+        </div>
+        {% if children|length > 1 %}
+        <form method="GET" action="{{ url_for(request.endpoint) }}" class="d-flex align-items-center gap-2">
+            <label for="childSelector" class="small fw-semibold text-muted mb-0">Switch Child:</label>
+            <select id="childSelector" name="student_id" class="form-select form-select-sm" data-auto-submit="true">
+                {% for child in children %}
+                <option value="{{ child.student_id }}" {% if child.id == selected_child.id %}selected{% endif %}>
+                    {{ child.student_name }} ({{ child.student_id }})
+                </option>
+                {% endfor %}
+            </select>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-bullseye text-warning me-2"></i>Subjects Needing Extra Focus</h2>
+            </div>
+            <div class="card-body">
+                {% if weak_subjects %}
+                <ul class="list-group list-group-flush">
+                    {% for ws in weak_subjects %}
+                    <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-semibold">{{ ws.subject_name }}</div>
+                            <div class="small text-muted">{{ ws.subject_code }}</div>
+                        </div>
+                        <span class="badge bg-danger-subtle text-danger">{{ ws.avg_percentage }}%</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="alert alert-success mb-0">
+                    All subjects are performing above 75%. Keep encouraging steady weekly practice!
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-lightbulb-fill text-warning me-2"></i>Actionable Home Support Plan</h2>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small">Primary focus area: <strong>{{ recommendations_info.primary_focus }}</strong></p>
+                <div class="list-group">
+                    {% for rec in recommendations_info.recommendations %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-semibold text-primary-dark">{{ rec.area }}</span>
+                            <span class="badge bg-primary-subtle text-primary">{{ rec.priority }}</span>
+                        </div>
+                        <div class="small text-muted">{{ rec.advice }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

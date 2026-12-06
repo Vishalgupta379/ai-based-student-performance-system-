@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h2 class="h5 fw-bold text-primary-dark mb-1">AI Marks Prediction &mdash; {{ student.student_name }} ({{ student.student_id }})</h2>
+        <p class="small text-muted mb-0">Forecast final examination marks using the trained scikit-learn model.</p>
+    </div>
+    <form method="POST" action="{{ url_for('student_prediction') }}" class="m-0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-cpu-fill me-1"></i> Generate &amp; Save Prediction
+        </button>
+    </form>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-primary text-white py-3">
+                <h3 class="h6 fw-bold mb-0">Predicted Final Examination Score</h3>
+                <small class="opacity-75">{{ live_prediction.prediction_label }}</small>
+            </div>
+            <div class="card-body text-center">
+                {% if live_prediction.available %}
+                <div class="display-4 fw-bold text-primary-dark my-2">{{ live_prediction.score }} <span class="fs-5 text-muted">/ 100</span></div>
+                <span class="badge fs-6 px-3 py-2 {{ get_status_badge_class(live_status) }} mb-3">{{ live_status }}</span>
+                {% else %}
+                <div class="alert alert-warning text-start small my-2">
+                    <i class="bi bi-exclamation-circle-fill me-1"></i>
+                    {{ live_prediction.reason or "Insufficient academic data to generate an accurate prediction yet." }}
+                </div>
+                {% endif %}
+                <div class="text-start small border-top pt-3">
+                    <div class="fw-semibold text-primary-dark mb-2">Factors Influencing This Prediction</div>
+                    <ul class="mb-2 ps-3 text-muted">
+                        <li>Previous Exam Marks: <strong>{{ student.previous_exam_marks }}%</strong></li>
+                        <li>Attendance Percentage: <strong>{{ student.attendance_percentage }}%</strong></li>
+                        <li>Assignment Marks: <strong>{{ student.assignment_marks }}%</strong></li>
+                        <li>Weekly Study Hours: <strong>{{ student.study_hours_per_week }} hrs/wk</strong></li>
+                        <li>Course / Class: <strong>{{ student.course or student.class_name }}</strong></li>
+                    </ul>
+                    {% if live_prediction.available and live_prediction.get('explanation') %}
+                    <div class="alert alert-light border small text-start py-2 mb-2">
+                        <strong class="text-primary-dark">Prediction Explanation:</strong>
+                        {{ live_prediction.explanation.summary }}
+                    </div>
+                    {% endif %}
+                    {% if model_metadata %}
+                    <div class="border-top pt-2 mt-2 text-muted">
+                        <div class="fw-semibold text-primary-dark mb-1">Model Information</div>
+                        <div>Model: <strong>{{ model_metadata.get('selected_model', 'Trained Model') }}</strong></div>
+                        {% set selected_metrics = (model_metadata.get('evaluation_metrics') or {}).get(model_metadata.get('selected_model'), {}) %}
+                        {% if selected_metrics %}
+                        <div>
+                            Unseen Test MAE: <strong>{{ selected_metrics.get('mae') }}</strong> &bull;
+                            RMSE: <strong>{{ selected_metrics.get('rmse') }}</strong> &bull;
+                            R&sup2;: <strong>{{ selected_metrics.get('r2') }}</strong>
+                        </div>
+                        {% endif %}
+                        <div class="small">Dataset: {{ model_metadata.get('dataset_version', model_metadata.get('data_source', 'UCI Dataset')) }}</div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h3 class="h6 fw-bold text-primary-dark mb-0">Previous Exam vs Predicted Final Score</h3>
+            </div>
+            <div class="card-body">
+                <div class="chart-container" style="height: 250px;">
+                    <canvas id="predictionComparisonChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom py-3">
+        <h3 class="h6 fw-bold text-primary-dark mb-0">Your Saved Prediction History</h3>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date</th>
+                        <th>Previous Exam</th>
+                        <th>Predicted Final</th>
+                        <th>Status</th>
+                        <th>Model</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in predictions %}
+                    <tr>
+                        <td class="small text-muted">{{ p.predicted_at }}</td>
+                        <td>{{ p.previous_exam_marks }}%</td>
+                        <td class="fw-bold text-primary-dark">{{ p.predicted_final_marks }} / 100</td>
+                        <td><span class="badge {{ get_status_badge_class(p.performance_status) }}">{{ p.performance_status }}</span></td>
+                        <td class="small text-muted">{{ p.model_name }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" class="text-center text-muted py-4">No saved predictions yet. Click Generate &amp; Save Prediction above.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script id="predictionChartData" type="application/json">{{ comparison_chart_data | tojson }}</script>
+{% endblock %}

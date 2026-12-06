@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="h5 fw-bold text-primary-dark mb-1">My Academic Progress &mdash; {{ student.student_name }} ({{ student.student_id }})</h2>
+    <p class="small text-muted mb-0">Track examination-wise marks, overall progression, and improvement statistics across terms.</p>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card stat-card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="stat-label">Latest Exam Average</div>
+                <div class="stat-value">{{ student.previous_exam_marks }}%</div>
+                <div class="stat-subtext">{{ student.class_name }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="stat-label">Earliest vs Latest Exam</div>
+                <div class="stat-value {% if exam_delta > 0 %}text-success{% elif exam_delta < 0 %}text-danger{% else %}text-secondary{% endif %}">
+                    {% if exam_delta > 0 %}+{% endif %}{{ exam_delta }}%
+                </div>
+                <div class="stat-subtext">Net change across recorded exams</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="stat-label">Exams Completed</div>
+                <div class="stat-value">{{ exam_history | length }}</div>
+                <div class="stat-subtext">Assignment Average: {{ student.assignment_marks }}%</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white border-bottom py-3">
+        <h3 class="h6 fw-bold text-primary-dark mb-0">Performance Trend Across Examinations</h3>
+        <small class="text-muted">Comparison of your exam averages against your class average</small>
+    </div>
+    <div class="card-body">
+        <div class="chart-container" style="height: 280px;">
+            <canvas id="studentExamChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom py-3">
+        <h3 class="h6 fw-bold text-primary-dark mb-0">Examination-Wise Marks Breakdown</h3>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Examination</th>
+                        <th>Date</th>
+                        <th>Subjects Graded</th>
+                        <th>Your Average</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ex in exam_history %}
+                    <tr>
+                        <td class="fw-semibold">{{ ex.exam_name }}</td>
+                        <td class="small text-muted">{{ ex.exam_date }}</td>
+                        <td>{{ ex.subject_count }}</td>
+                        <td class="fw-bold text-primary">{{ ex.avg_percentage }}%</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="text-center text-muted py-4">No examination records found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script id="studentExamData" type="application/json">{{ exam_chart_data | tojson }}</script>
+{% endblock %}

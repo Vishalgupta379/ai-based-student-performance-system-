@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-primary text-white py-3">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-journal-check me-2"></i>Add / Update Exam Marks</h2>
+            </div>
+            <form method="POST" action="{{ url_for('teacher_marks_manage') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="teacher_marks_page">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Assigned Student</label>
+                        <select name="student_record_id" class="form-select" required>
+                            {% for s in students %}
+                            <option value="{{ s.id }}" {% if selected_student and selected_student.id == s.id %}selected{% endif %}>
+                                {{ s.student_id }} - {{ s.student_name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Assigned Subject</label>
+                        <select name="subject_id" class="form-select" required>
+                            {% for sub in assigned_subjects %}
+                            <option value="{{ sub.id }}">{{ sub.subject_code }} - {{ sub.subject_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Examination</label>
+                        <select name="exam_id" class="form-select" required>
+                            {% for ex in all_exams %}
+                            <option value="{{ ex.id }}">{{ ex.exam_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Marks Obtained (0–100)</label>
+                        <input type="number" name="marks_obtained" step="0.1" min="0" max="100" class="form-control" placeholder="e.g. 78.5" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-check2-circle me-1"></i> Save Exam Mark
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h2 class="h6 fw-bold text-primary-dark mb-0">Subject Exam Marks Record</h2>
+                    {% if selected_student %}
+                    <small class="text-muted">Viewing marks for {{ selected_student.student_name }} ({{ selected_student.student_id }})</small>
+                    {% endif %}
+                </div>
+                <form method="GET" action="{{ url_for('teacher_marks_page') }}" class="d-flex align-items-center gap-2">
+                    <select name="student_id" class="form-select form-select-sm" data-auto-submit="true">
+                        {% for s in students %}
+                        <option value="{{ s.student_id }}" {% if selected_student and selected_student.id == s.id %}selected{% endif %}>
+                            {{ s.student_name }} ({{ s.student_id }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </form>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Subject</th>
+                                <th>Exam</th>
+                                <th>Marks Obtained</th>
+                                <th>Max Marks</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for m in subject_marks %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{ m.subject_name }}</div>
+                                    <div class="small text-muted">{{ m.subject_code }}</div>
+                                </td>
+                                <td>{{ m.exam_name }}</td>
+                                <td class="fw-bold">{{ m.marks_obtained }}</td>
+                                <td>{{ m.max_marks }}</td>
+                                <td>
+                                    {% if m.marks_obtained < 50 %}
+                                        <span class="badge bg-danger-subtle text-danger">Needs Improvement</span>
+                                    {% elif m.marks_obtained < 75 %}
+                                        <span class="badge bg-warning-subtle text-warning">Developing</span>
+                                    {% else %}
+                                        <span class="badge bg-success-subtle text-success">Strong</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">No subject marks recorded for this student yet.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

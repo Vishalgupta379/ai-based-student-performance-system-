@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Filter / Student Selection Bar -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="GET" action="{{ url_for('analytics_comparison') }}" class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label for="student_id" class="form-label fw-medium">Student</label>
+                <select class="form-select" id="student_id" name="student_id">
+                    {% for s in students %}
+                    <option value="{{ s.id }}" {% if selected_student.id == s.id %}selected{% endif %}>
+                        {{ s.student_id }} - {{ s.student_name }} ({{ s.class_name }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            {% if session.get('role') in ['admin', 'teacher'] %}
+            <div class="col-md-5">
+                <label for="compare_id" class="form-label fw-medium">Compare With Another Student (Optional)</label>
+                <select class="form-select" id="compare_id" name="compare_id">
+                    <option value="">-- Class Average Only --</option>
+                    {% for s in students if s.id != selected_student.id %}
+                    <option value="{{ s.id }}" {% if compare_student and compare_student.id == s.id %}selected{% endif %}>
+                        {{ s.student_id }} - {{ s.student_name }} ({{ s.class_name }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-funnel me-1"></i> Analyze
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Subject Highlights -->
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="stat-label">Strongest Subject</div>
+                {% if recommendations_info.strongest_subject %}
+                <div class="h5 fw-bold text-success mt-1 mb-0">{{ recommendations_info.strongest_subject.subject_name }}</div>
+                <div class="small text-muted">{{ recommendations_info.strongest_subject.subject_code }} &bull; Avg: {{ recommendations_info.strongest_subject.avg_percentage }}%</div>
+                {% else %}
+                <div class="text-muted small mt-2">No subject marks recorded</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="stat-label">Weakest Subject</div>
+                {% if recommendations_info.weakest_subject %}
+                <div class="h5 fw-bold text-danger mt-1 mb-0">{{ recommendations_info.weakest_subject.subject_name }}</div>
+                <div class="small text-muted">{{ recommendations_info.weakest_subject.subject_code }} &bull; Avg: {{ recommendations_info.weakest_subject.avg_percentage }}%</div>
+                {% else %}
+                <div class="text-muted small mt-2">No subject marks recorded</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="stat-label">Academic Risk Status</div>
+                <div class="mt-2">
+                    <span class="badge fs-6 px-3 py-2 {{ warning_info.risk_badge_class }}">{{ warning_info.risk_level }}</span>
+                </div>
+                <div class="small text-muted mt-1">Primary Focus: {{ recommendations_info.primary_focus }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">Subject-Wise Performance vs Class Average</h2>
+                <small class="text-muted">{{ selected_student.student_name }} ({{ selected_student.class_name }})</small>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="analyticsSubjectChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">Exam Progression vs Class Average</h2>
+                <small class="text-muted">Score changes across Midterm 1, Midterm 2, and Pre-Final</small>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="analyticsExamChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">Monthly Attendance Trend</h2>
+                <small class="text-muted">Overall attendance: {{ selected_student.attendance_percentage }}%</small>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="analyticsAttendanceChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">Actionable Subject Recommendations</h2>
+                <small class="text-muted">Tailored to {{ selected_student.student_name }}'s weak areas</small>
+            </div>
+            <div class="card-body">
+                <div class="list-group list-group-flush">
+                    {% for rec in recommendations_info.recommendations %}
+                    <div class="list-group-item px-0 py-2">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <strong class="small text-primary-dark">{{ rec.area }}</strong>
+                            <span class="badge {% if rec.priority == 'High' %}bg-danger-subtle text-danger{% elif rec.priority == 'Medium' %}bg-warning-subtle text-warning-emphasis{% else %}bg-success-subtle text-success{% endif %}">
+                                {{ rec.priority }}
+                            </span>
+                        </div>
+                        <p class="small text-muted mb-0">{{ rec.advice }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="analyticsSubjectData" type="application/json">{{ subject_comp_data | tojson }}</script>
+<script id="analyticsExamData" type="application/json">{{ exam_comp_data | tojson }}</script>
+<script id="analyticsAttendanceData" type="application/json">{{ attendance_chart_data | tojson }}</script>
+{% endblock %}

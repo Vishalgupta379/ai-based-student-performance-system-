@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="welcome-header">
+    <div>
+        <h2 class="welcome-title">Attendance Calculator</h2>
+        <p class="small text-muted mb-0">
+            See how many classes you must attend to reach your goal, or how many you can safely miss.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        {% if student and official.has_records %}
+        <span class="user-badge">
+            <i class="bi bi-database-check text-primary me-1"></i>
+            Official: <strong>{{ official.attended }}/{{ official.conducted }}</strong> ({{ official.official_percentage }}%)
+        </span>
+        {% endif %}
+        <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2" id="calcModeBadge">
+            <span id="calcModeText">{{ form_values.calculation_mode or 'Manual Calculation' }}</span>
+        </span>
+    </div>
+</div>
+
+{% if student %}
+<!-- 1. Simple Live Inputs -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-4">
+        <div id="attCalcError" class="alert alert-danger py-2 small {% if not calc_error %}d-none{% endif %}" role="alert">
+            {{ calc_error or '' }}
+        </div>
+
+        <form method="POST" action="{{ url_for('student_attendance_calculator') }}" id="attendanceCalcForm" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label for="calcAttendedClasses" class="form-label small fw-semibold text-primary-dark">
+                        Classes Attended <span class="text-muted fw-normal">(so far)</span>
+                    </label>
+                    <input type="number" class="form-control" id="calcAttendedClasses" name="classes_attended"
+                           min="0" step="1" placeholder="e.g. 74"
+                           value="{{ form_values.classes_attended }}" required>
+                </div>
+                <div class="col-md-4">
+                    <label for="calcTotalClasses" class="form-label small fw-semibold text-primary-dark">
+                        Total Classes Held <span class="text-muted fw-normal">(so far)</span>
+                    </label>
+                    <input type="number" class="form-control" id="calcTotalClasses" name="total_classes"
+                           min="1" step="1" placeholder="e.g. 80"
+                           value="{{ form_values.total_classes }}" required>
+                </div>
+                <div class="col-md-4">
+                    <label for="calcTargetPct" class="form-label small fw-semibold text-primary-dark">
+                        Target Attendance (%)
+                    </label>
+                    <div class="input-group">
+                        <input type="number" class="form-control" id="calcTargetPct" name="target_percentage"
+                               min="1" max="100" step="0.1"
+                               value="{{ form_values.target_percentage }}" required>
+                        <span class="input-group-text">%</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3 pt-3 border-top">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="small text-muted fw-medium">Target:</span>
+                    {% for preset in [70, 75, 80, 85, 90] %}
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 att-target-preset" data-target="{{ preset }}">
+                        {{ preset }}%
+                    </button>
+                    {% endfor %}
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" id="attResetBtn" class="btn btn-outline-secondary btn-sm rounded-pill px-3"
+                            data-official-total="{{ official.conducted if official.has_records else '' }}"
+                            data-official-attended="{{ official.attended if official.has_records else '' }}">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
+                    </button>
+                    <button type="submit" id="attCalculateBtn" class="btn btn-primary btn-sm rounded-pill px-3">
+                        Calculate
+                    </button>
+                </div>
+            </div>
+
+            <input type="hidden" name="future_attended" id="formFutureAttended" value="{{ form_values.future_attended }}">
+            <input type="hidden" name="future_missed" id="formFutureMissed" value="{{ form_values.future_missed }}">
+            <input type="hidden" name="upcoming_window" id="formUpcomingWindow" value="{{ form_values.upcoming_window }}">
+        </form>
+    </div>
+</div>
+
+<!-- Empty State -->
+<div id="attEmptyState" class="card border-0 shadow-sm mb-4 {% if calc_result or calc_error %}d-none{% endif %}">
+    <div class="card-body text-center py-5">
+        <i class="bi bi-calculator fs-1 text-primary opacity-50 d-block mb-2"></i>
+        <h3 class="h6 fw-bold text-primary-dark">Enter Your Attendance</h3>
+        <p class="text-muted small mb-0">Fill in attended and total classes held above to see your live status.</p>
+    </div>
+</div>
+
+<!-- 2. Clear Summary & Results -->
+<div id="attResultsContainer" class="{% if not calc_result %}d-none{% endif %}">
+    <div class="row g-4 mb-4">
+        <div class="col-md-4">
+            <div class="card stat-card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <div class="stat-label">Current Attendance</div>
+                        <span class="badge rounded-pill {% if calc_result %}bg-{{ calc_result.status_color }}-subtle text-{{ 'warning-emphasis' if calc_result.status_color == 'warning' else calc_result.status_color }}{% endif %} px-2 py-1" id="attStatusBadge">
+                            {{ calc_result.status_label if calc_result else '' }}
+                        </span>
+                    </div>
+                    <div class="stat-value" id="cardCurrentPct">{{ calc_result.current_percentage if calc_result else 0 }}%</div>
+                    <div class="stat-subtext">
+                        <span id="cardDiffSub">
+                            {% if calc_result %}
+                                {% if calc_result.diff_from_target >= 0 %}+{% endif %}{{ calc_result.diff_from_target }}% vs target
+                            {% endif %}
+                        </span>
+                        <span id="attRatioLabel" class="ms-1">
+                            {% if calc_result %}({{ calc_result.classes_attended }}/{{ calc_result.total_classes }}){% endif %}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card stat-card border-0 shadow-sm h-100">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-label">Classes Needed</div>
+                        <div class="stat-value" id="cardClassesNeeded">{{ calc_result.classes_needed_display if calc_result else 0 }}</div>
+                        <div class="stat-subtext" id="cardNeededSub">
+                            {% if calc_result and calc_result.impossible_100 %}
+                                100% unreachable after absence
+                            {% elif calc_result and calc_result.classes_needed > 0 %}
+                                Reaches {{ calc_result.needed_after_attended }}/{{ calc_result.needed_after_total }} ({{ calc_result.needed_after_percentage }}%)
+                            {% else %}
+                                Target <span id="cardTargetPct">{{ calc_result.target_percentage if calc_result else 75 }}%</span> already met
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="stat-icon bg-primary-subtle text-primary"><i class="bi bi-arrow-up-right-circle-fill"></i></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card stat-card border-0 shadow-sm h-100">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-label">Safe Miss Buffer</div>
+                        <div class="stat-value text-success" id="cardAllowableMisses">{{ calc_result.allowable_misses if calc_result else 0 }}</div>
+                        <div class="stat-subtext" id="cardMissSub">
+                            {% if calc_result and calc_result.allowable_misses > 0 %}
+                                Stays safe at {{ calc_result.classes_attended }}/{{ calc_result.safe_after_total }} ({{ calc_result.safe_after_percentage }}%)
+                            {% else %}
+                                Classes you can skip safely
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="stat-icon bg-success-subtle text-success"><i class="bi bi-calendar2-check-fill"></i></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Progress Bar + Plain-English Guidance -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <div class="position-relative mb-4" style="padding-top: 20px;">
+                <div id="attTargetMarker" class="position-absolute top-0 small fw-semibold text-primary-dark"
+                     style="left: {{ calc_result.target_percentage if calc_result else 75 }}%; transform: translateX(-50%); white-space: nowrap;">
+                    Target <span id="attTargetMarkerText">{{ calc_result.target_percentage if calc_result else 75 }}%</span>
+                </div>
+                <div class="progress att-track position-relative">
+                    <div id="attProgressBar"
+                         class="progress-bar bg-{{ calc_result.status_color if calc_result else 'primary' }}"
+                         role="progressbar"
+                         style="width: {{ calc_result.current_percentage if calc_result else 0 }}%; border-radius: 999px;">
+                        <span class="fw-semibold px-2" id="attProgressText">{{ calc_result.current_percentage if calc_result else 0 }}%</span>
+                    </div>
+                    <div id="attTargetLine"
+                         class="att-target-line"
+                         style="left: {{ calc_result.target_percentage if calc_result else 75 }}%;"
+                         title="Target Marker"></div>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="alert {% if calc_result and calc_result.target_achieved %}alert-success{% else %}alert-danger{% endif %} mb-0 small py-2" id="requiredClassesAlert">
+                        {{ calc_result.required_message if calc_result else '' }}
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="alert {% if calc_result and calc_result.target_achieved and calc_result.allowable_misses > 0 %}alert-success{% elif calc_result and calc_result.target_achieved %}alert-warning{% else %}alert-danger{% endif %} mb-0 small py-2" id="allowableMissesAlert">
+                        {{ calc_result.miss_message if calc_result else '' }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Simple What-If Upcoming Classes Planner -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+            <div>
+                <h3 class="h6 fw-bold text-primary-dark mb-0">What-If Planner</h3>
+                <small class="text-muted">Preview how attending or skipping upcoming classes changes your percentage</small>
+            </div>
+            <span class="badge rounded-pill {% if calc_result %}bg-{{ calc_result.what_if.status_color }}-subtle text-{{ 'warning-emphasis' if calc_result.what_if.status_color == 'warning' else calc_result.what_if.status_color }}{% endif %} px-3 py-1" id="simStatusBadge">
+                {{ calc_result.what_if.status_label if calc_result else '' }}
+            </span>
+        </div>
+        <div class="card-body p-4">
+            <div class="row g-4 align-items-center">
+                <div class="col-lg-5">
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label for="simFutureAttended" class="form-label small fw-semibold">Will Attend</label>
+                            <input type="number" class="form-control" id="simFutureAttended" min="0" step="1"
+                                   value="{{ form_values.future_attended }}">
+                        </div>
+                        <div class="col-6">
+                            <label for="simFutureMissed" class="form-label small fw-semibold">Might Miss</label>
+                            <input type="number" class="form-control" id="simFutureMissed" min="0" step="1"
+                                   value="{{ form_values.future_missed }}">
+                        </div>
+                    </div>
+
+                    <div class="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="stat-label">Projected Result</div>
+                            <div class="h3 fw-bold text-primary mb-0" id="simProjPct">{{ calc_result.what_if.projected_percentage if calc_result else 0 }}%</div>
+                        </div>
+                        <div class="text-end small">
+                            <div class="text-muted">Vs <span id="simTargetPct">{{ calc_result.target_percentage if calc_result else 75 }}%</span> target</div>
+                            <strong id="simDiffPct">
+                                {% if calc_result %}
+                                    {% if calc_result.what_if.diff_from_target >= 0 %}+{% endif %}{{ calc_result.what_if.diff_from_target }}%
+                                {% endif %}
+                            </strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-7">
+                    <div class="chart-container" style="height: 210px;">
+                        <canvas id="attendanceComparisonChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="attCalculatorInitialData" type="application/json">{{ calc_result | tojson }}</script>
+<script id="attOfficialPctData" type="application/json">{{ (official.official_percentage if official and official.has_records else None) | tojson }}</script>
+{% endif %}
+{% endblock %}

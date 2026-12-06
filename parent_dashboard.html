@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if not selected_child %}
+<div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-5">
+        <h2 class="h5 fw-bold text-primary-dark">No Linked Child Found</h2>
+        <p class="text-muted mb-0">Contact an administrator to link your parent account to your child's record.</p>
+    </div>
+</div>
+{% else %}
+
+<!-- Child Selector & Read-Only Banner -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <span class="badge bg-warning-subtle text-warning-emphasis mb-1">Read-Only Parent View</span>
+            <h2 class="h5 fw-bold text-primary-dark mb-0">
+                {{ selected_child.student_name }} ({{ selected_child.student_id }})
+                <span class="small fw-normal text-muted">&bull; {{ selected_child.class_name }}</span>
+            </h2>
+        </div>
+
+        {% if children | length > 1 %}
+        <form method="GET" action="{{ url_for('parent_dashboard') }}" class="d-flex gap-2 align-items-center">
+            <label for="childSelect" class="small fw-semibold mb-0">Switch Child:</label>
+            <select id="childSelect" name="student_id" class="form-select form-select-sm" data-auto-submit="true">
+                {% for c in children %}
+                <option value="{{ c.student_id }}" {% if c.id == selected_child.id %}selected{% endif %}>
+                    {{ c.student_name }} ({{ c.student_id }})
+                </option>
+                {% endfor %}
+            </select>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Child Overview KPIs -->
+<section id="progress" class="mb-4">
+    <div class="row g-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="stat-label">Exam Average</div>
+                    <div class="stat-value">{{ selected_child.previous_exam_marks }}%</div>
+                    <div class="stat-subtext">Assignments: {{ selected_child.assignment_marks }}%</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="stat-label">Attendance</div>
+                    <div class="stat-value">{{ selected_child.attendance_percentage }}%</div>
+                    <div class="stat-subtext">Study: {{ selected_child.study_hours_per_week }} hrs/wk</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="stat-label">AI Predicted Final</div>
+                    <div class="stat-value text-primary">
+                        {% if latest_prediction %}{{ latest_prediction.predicted_final_marks }}/100{% else %}Pending{% endif %}
+                    </div>
+                    <div class="stat-subtext">
+                        {% if latest_prediction %}{{ latest_prediction.performance_status }}{% else %}No forecast saved yet{% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="stat-label">Academic Risk</div>
+                    <div class="mt-2">
+                        <span class="badge fs-6 px-3 py-2 {{ warning_info.risk_badge_class }}">{{ warning_info.risk_level }}</span>
+                    </div>
+                    <div class="stat-subtext mt-1">{{ warning_info.warnings | length }} active alert(s)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Subject & Exam Marks -->
+<section id="marks" class="mb-4">
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h2 class="h6 fw-bold text-primary-dark mb-0">Subject-Wise Performance vs Class Average</h2>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container" style="height: 240px;">
+                        <canvas id="parentSubjectChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h2 class="h6 fw-bold text-primary-dark mb-0">Progress Across Examinations</h2>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container" style="height: 240px;">
+                        <canvas id="parentExamChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Attendance & Assignments -->
+<section id="attendance" class="mb-4">
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h2 class="h6 fw-bold text-primary-dark mb-0">Monthly Attendance History</h2>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container" style="height: 220px;">
+                        <canvas id="parentAttendanceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h2 class="h6 fw-bold text-primary-dark mb-0">Assignments &amp; Examination Results</h2>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Title</th>
+                                    <th>Subject</th>
+                                    <th>Due Date</th>
+                                    <th>Marks</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for a in assignments %}
+                                <tr>
+                                    <td class="fw-medium">{{ a.title }}</td>
+                                    <td><span class="badge bg-primary-subtle text-primary">{{ a.subject_code }}</span></td>
+                                    <td class="small text-muted">{{ a.due_date }}</td>
+                                    <td>{% if a.marks_obtained is not none %}{{ a.marks_obtained }}/{{ a.max_marks }}{% else %}--{% endif %}</td>
+                                    <td><span class="badge bg-light text-dark border">{{ a.status }}</span></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Warnings & Recommendations -->
+<div class="row g-4">
+    <div class="col-lg-6" id="warnings">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Early Warning Alerts</h2>
+                <span class="badge {{ warning_info.risk_badge_class }}">{{ warning_info.risk_level }}</span>
+            </div>
+            <div class="card-body">
+                {% if warning_info.warnings %}
+                <ul class="list-group list-group-flush">
+                    {% for w in warning_info.warnings %}
+                    <li class="list-group-item px-0 py-2 small">
+                        <strong class="text-danger">{{ w.title }}:</strong> {{ w.message }}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="text-success small">No early warning alerts for {{ selected_child.student_name }}.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6" id="recommendations">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-lightbulb-fill text-primary me-2"></i>Personalized Study Recommendations</h2>
+            </div>
+            <div class="card-body">
+                {% for rec in recommendations_info.recommendations %}
+                <div class="border-bottom pb-2 mb-2 small">
+                    <strong class="text-primary-dark">{{ rec.area }} ({{ rec.priority }}):</strong> {{ rec.advice }}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="parentSubjectData" type="application/json">{{ subject_chart_data | tojson }}</script>
+<script id="parentExamData" type="application/json">{{ exam_chart_data | tojson }}</script>
+<script id="parentAttendanceData" type="application/json">{{ attendance_trend_data | tojson }}</script>
+{% endif %}
+{% endblock %}

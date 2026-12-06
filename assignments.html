@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-primary text-white py-3">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-list-task me-2"></i>Create / Grade Assignment</h2>
+            </div>
+            <form method="POST" action="{{ url_for('teacher_assignments_manage') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="teacher_assignments_page">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Assigned Student</label>
+                        <select name="student_record_id" class="form-select" required>
+                            {% for s in students %}
+                            <option value="{{ s.id }}">{{ s.student_id }} - {{ s.student_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Assigned Subject</label>
+                        <select name="subject_id" class="form-select" required>
+                            {% for sub in assigned_subjects %}
+                            <option value="{{ sub.id }}">{{ sub.subject_code }} - {{ sub.subject_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Assignment Title</label>
+                        <input type="text" name="title" class="form-control" placeholder="e.g. Data Structures Lab 4" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Due Date</label>
+                            <input type="date" name="due_date" class="form-control" value="2026-12-10">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Status</label>
+                            <select name="status" class="form-select">
+                                <option value="Pending">Pending</option>
+                                <option value="Submitted">Submitted</option>
+                                <option value="Graded">Graded</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Marks Obtained (optional, 0–100)</label>
+                        <input type="number" name="marks_obtained" step="0.1" min="0" max="100" class="form-control" placeholder="Leave blank if pending">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-check2-circle me-1"></i> Save Assignment
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">Authorized Student Assignments</h2>
+                <span class="badge bg-primary-subtle text-primary">{{ teacher_assignments|length }} total</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Subject</th>
+                                <th>Assignment Title</th>
+                                <th>Due Date</th>
+                                <th>Marks</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for a in teacher_assignments %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{ a.student_name }}</div>
+                                    <div class="small text-muted">{{ a.student_id }}</div>
+                                </td>
+                                <td><span class="badge bg-light text-dark border">{{ a.subject_code }}</span> {{ a.subject_name }}</td>
+                                <td>{{ a.title }}</td>
+                                <td class="small text-muted">{{ a.due_date }}</td>
+                                <td>{{ a.marks_obtained if a.marks_obtained is not none else '—' }}</td>
+                                <td>
+                                    {% if a.status == 'Graded' %}
+                                        <span class="badge bg-success-subtle text-success">Graded</span>
+                                    {% elif a.status == 'Submitted' %}
+                                        <span class="badge bg-info-subtle text-info">Submitted</span>
+                                    {% else %}
+                                        <span class="badge bg-warning-subtle text-warning">Pending</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-muted">No assignments found for your assigned students and subjects.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

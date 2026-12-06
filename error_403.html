@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center py-4">
+    <div class="col-md-8 col-lg-6">
+        <div class="card border-0 shadow-sm text-center p-4">
+            <div class="card-body">
+                <i class="bi bi-shield-exclamation text-danger display-4 d-block mb-3"></i>
+                <h2 class="h4 fw-bold text-primary-dark mb-2">Access Denied (403)</h2>
+                <p class="text-muted mb-4">
+                    Your current role (<strong>{{ session.get('role', 'user') | capitalize }}</strong>) does not have
+                    permission
+                    to access this resource. Students and parents can only view their own or linked child's academic
+                    records.
+                </p>
+                <a href="{{ url_for('dashboard') }}" class="btn btn-primary">
+                    <i class="bi bi-speedometer2 me-1"></i> Return to Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

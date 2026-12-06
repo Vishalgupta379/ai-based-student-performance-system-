@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block auth_content %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card border-0 shadow-lg auth-card">
+            <div class="card-body p-4 p-sm-5">
+                <div class="mb-3">
+                    <a href="{{ url_for('login') }}" class="btn btn-link btn-sm px-0 text-decoration-none">
+                        <i class="bi bi-arrow-left me-1"></i> Back to Role Selection
+                    </a>
+                </div>
+
+                <div class="text-center mb-4">
+                    <div class="auth-logo mx-auto mb-3">
+                        <i class="bi {{ role_meta.icon }}"></i>
+                    </div>
+                    <span class="badge {{ role_meta.badge_class }} mb-2 px-3 py-1">
+                        {{ role_meta.role | capitalize }} Account Portal
+                    </span>
+                    <h2 class="h4 fw-bold text-primary-dark mb-1">{{ role_meta.title }}</h2>
+                    <p class="text-muted small mb-0">{{ role_meta.subtitle }}</p>
+                </div>
+
+                {% if current_username %}
+                <div class="alert alert-info py-2 small mb-3">
+                    Currently signed in as <strong>{{ current_username }}</strong> ({{ current_role | capitalize }}).
+                    Signing in below switches accounts, or <a href="{{ url_for('dashboard') }}" class="alert-link">open your dashboard</a>.
+                </div>
+                {% endif %}
+
+                <form method="POST" action="{{ url_for(role_meta.form_action) }}" data-no-loading="true">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label for="username" class="form-label fw-medium">Username or Email</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light text-primary"><i class="bi bi-person"></i></span>
+                            <input type="text" class="form-control" id="username" name="username" placeholder="Enter your {{ role_meta.role }} username or email" autocomplete="username" required autofocus>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="password" class="form-label fw-medium">Password</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light text-primary"><i class="bi bi-lock"></i></span>
+                            <input type="password" class="form-control" id="password" name="password" placeholder="Enter your password" autocomplete="current-password" required>
+                            <button class="btn btn-outline-secondary" type="button" id="togglePasswordVisibility" aria-label="Show or hide password">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                        <i class="bi bi-box-arrow-in-right me-1"></i> Sign In as {{ role_meta.role | capitalize }}
+                    </button>
+                </form>
+
+                <div class="mt-4 p-3 rounded bg-light border text-muted small">
+                    <i class="bi bi-shield-lock me-1 text-primary"></i>
+                    Sign in using your registered {{ role_meta.role }} credentials. Contact your administrator if you need account access or a password reset.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

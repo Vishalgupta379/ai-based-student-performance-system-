@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <!-- Left Column: Student Selection & Prediction Form -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">
+                    <i class="bi bi-cpu-fill text-primary me-2"></i>Run Performance Prediction
+                </h2>
+                <small class="text-muted">Select a student from SQLite to predict final exam marks</small>
+            </div>
+            <div class="card-body">
+                {% if students %}
+                <form method="POST" action="{{ url_for('predict_performance') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label for="studentSelect" class="form-label fw-medium">Select Student</label>
+                        <select class="form-select" id="studentSelect" name="student_id" required>
+                            <option value="" disabled {% if not selected_student %}selected{% endif %}>-- Choose a
+                                student --</option>
+                            {% for student in students %}
+                            <option value="{{ student.id }}" data-class="{{ student.class_name }}"
+                                data-prev="{{ student.previous_exam_marks }}"
+                                data-att="{{ student.attendance_percentage }}"
+                                data-assign="{{ student.assignment_marks }}"
+                                data-study="{{ student.study_hours_per_week }}" {% if selected_student and
+                                selected_student.id==student.id %}selected{% endif %}>
+                                {{ student.student_id }} - {{ student.student_name }} ({{ student.class_name }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Live Preview of Selected Student's Database Metrics -->
+                    <div class="p-3 rounded bg-light border mb-3" id="studentMetricsPreview">
+                        <div class="small fw-semibold text-primary-dark mb-2">
+                            <i class="bi bi-database-check me-1"></i>Stored Student Metrics
+                        </div>
+                        <div class="row g-2 small">
+                            <div class="col-6">
+                                <span class="text-muted d-block">Previous Exam</span>
+                                <strong id="previewPrev">{{ selected_student.previous_exam_marks ~ '%' if
+                                    selected_student else '--' }}</strong>
+                            </div>
+                            <div class="col-6">
+                                <span class="text-muted d-block">Attendance</span>
+                                <strong id="previewAtt">{{ selected_student.attendance_percentage ~ '%' if
+                                    selected_student else '--' }}</strong>
+                            </div>
+                            <div class="col-6">
+                                <span class="text-muted d-block">Assignment Marks</span>
+                                <strong id="previewAssign">{{ selected_student.assignment_marks ~ '%' if
+                                    selected_student else '--' }}</strong>
+                            </div>
+                            <div class="col-6">
+                                <span class="text-muted d-block">Study Hours/Wk</span>
+                                <strong id="previewStudy">{{ selected_student.study_hours_per_week ~ ' hrs' if
+                                    selected_student else '--' }}</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                        <i class="bi bi-lightning-charge-fill me-1"></i> Predict Final Exam Marks
+                    </button>
+                </form>
+                {% else %}
+                <div class="text-center py-4">
+                    <p class="text-muted mb-3">No students found in the database yet.</p>
+                    {% if session.get('role') in ['admin', 'teacher'] %}
+                    <a href="{{ url_for('add_student_route') }}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-person-plus-fill me-1"></i> Add Student First
+                    </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <!-- Academic Threshold Legend -->
+                <div class="mt-4 pt-3 border-top">
+                    <div class="small fw-semibold text-primary-dark mb-2">Performance Status Thresholds</div>
+                    <div class="d-flex flex-wrap gap-2 small">
+                        <span class="badge bg-success-subtle text-success px-2 py-1">On Track: 75 – 100</span>
+                        <span class="badge bg-warning-subtle text-warning-emphasis px-2 py-1">Developing: 60 –
+                            74.9</span>
+                        <span class="badge bg-danger-subtle text-danger px-2 py-1">Needs Support: &lt; 60</span>
+                    </div>
+                    {% if model_metadata %}
+                    <div class="small text-muted mt-3">
+                        Active Model: <strong>{{ model_metadata.get('selected_model', 'Trained Model') }}</strong>
+                        <span class="badge bg-primary-subtle text-primary ms-1">Live Student Data</span>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Active Prediction Result & Comparison Chart -->
+    <div class="col-lg-7">
+        {% if active_prediction %}
+        <div class="card border-0 shadow-sm mb-4">
+            <div
+                class="card-header bg-primary text-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h2 class="h6 fw-bold mb-0">Prediction Result: {{ active_prediction.student_name }}</h2>
+                    <small class="opacity-75">{{ active_prediction.student_id }} &bull; Generated {{
+                        active_prediction.predicted_at }}</small>
+                </div>
+                <span class="badge fs-6 px-3 py-2 bg-white text-primary fw-bold">
+                    {{ active_prediction.performance_status }}
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="row g-3 text-center mb-3">
+                    <div class="col-sm-4">
+                        <div class="p-3 rounded bg-primary-subtle h-100">
+                            <div class="small text-primary-emphasis fw-semibold">Predicted Final Marks</div>
+                            <div class="display-6 fw-bold text-primary-dark my-1">{{
+                                active_prediction.predicted_final_marks }}</div>
+                            <div class="small text-muted">out of 100</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="p-3 rounded bg-light border h-100">
+                            <div class="small text-muted fw-semibold">Previous Exam Marks</div>
+                            <div class="display-6 fw-bold text-dark my-1">{{ active_prediction.previous_exam_marks }}
+                            </div>
+                            <div class="small text-muted">out of 100</div>
+                        </div>
+                    </div>
+                    <div class="col-sm-4">
+                        {% set diff = (active_prediction.predicted_final_marks - active_prediction.previous_exam_marks)
+                        | round(2) %}
+                        <div class="p-3 rounded bg-light border h-100">
+                            <div class="small text-muted fw-semibold">Projected Change</div>
+                            <div
+                                class="display-6 fw-bold my-1 {% if diff >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                {% if diff >= 0 %}+{% endif %}{{ diff }}
+                            </div>
+                            <div class="small text-muted">Status:
+                                <span class="badge {{ get_status_badge_class(active_prediction.performance_status) }}">
+                                    {{ active_prediction.performance_status }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-2 small text-muted border-top pt-3">
+                    <div class="col-sm-3"><strong>Attendance:</strong> {{ active_prediction.attendance_percentage }}%
+                    </div>
+                    <div class="col-sm-3"><strong>Assignments:</strong> {{ active_prediction.assignment_marks }}%</div>
+                    <div class="col-sm-3"><strong>Study Hours:</strong> {{ active_prediction.study_hours_per_week }}
+                        hrs/wk</div>
+                    <div class="col-sm-3"><strong>Model:</strong> {{ active_prediction.model_name }}</div>
+                    {% if active_actual_marks is not none %}
+                    <div class="col-12 mt-2">
+                        <div class="p-2 rounded bg-success-subtle text-success small fw-semibold">
+                            Actual vs Predicted Comparison: Actual Final = {{ active_actual_marks }}/100 &nbsp;|&nbsp;
+                            Predicted = {{ active_prediction.predicted_final_marks }}/100 &nbsp;|&nbsp;
+                            Error = {{ (active_actual_marks - active_prediction.predicted_final_marks) | round(2) }}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                {% if active_warning_info or active_recommendations_info %}
+                <div class="mt-3 pt-3 border-top">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <strong class="small text-primary-dark">Early Warning &amp; Study Guidance</strong>
+                        {% if active_warning_info %}
+                        <span class="badge {{ active_warning_info.risk_badge_class }}">{{ active_warning_info.risk_level
+                            }}</span>
+                        {% endif %}
+                    </div>
+                    {% if active_warning_info and active_warning_info.warnings %}
+                    <ul class="small text-danger mb-2 ps-3">
+                        {% for w in active_warning_info.warnings %}
+                        <li><strong>{{ w.title }}:</strong> {{ w.message }}</li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                    {% if active_recommendations_info %}
+                    <div class="small text-muted">
+                        <strong>Recommended Focus ({{ active_recommendations_info.primary_focus }}):</strong>
+                        {{ active_recommendations_info.recommendations[0].advice }}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">Previous Exam vs Predicted Final Exam Marks</h2>
+                <small class="text-muted">Comparison chart based on saved predictions in SQLite</small>
+            </div>
+            <div class="card-body">
+                {% if comparison_chart_data.labels %}
+                <div class="chart-container">
+                    <canvas id="predictionComparisonChart"></canvas>
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-bar-chart fs-1 text-primary opacity-50 d-block mb-2"></i>
+                    Select a student and click <strong>Predict Final Exam Marks</strong> to generate the comparison
+                    chart.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Saved Predictions History Table -->
+<div class="card border-0 shadow-sm">
+    <div
+        class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h2 class="h6 fw-bold text-primary-dark mb-0">Saved Prediction History</h2>
+            <small class="text-muted">All generated predictions stored in <code>student_performance.db</code></small>
+        </div>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-speedometer2 me-1"></i> Back to Dashboard
+        </a>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Student Name</th>
+                        <th>Previous Marks</th>
+                        <th>Predicted Final</th>
+                        <th>Actual Final</th>
+                        <th>Attendance</th>
+                        <th>Status</th>
+                        <th>Model</th>
+                        <th>Prediction Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for pred in recent_predictions %}
+                    {% set act = student_actual_map.get(pred.student_record_id) %}
+                    <tr>
+                        <td><span class="badge bg-primary-subtle text-primary fw-semibold">{{ pred.student_id }}</span>
+                        </td>
+                        <td class="fw-medium">
+                            <a href="{{ url_for('student_detail', record_id=pred.student_record_id) }}"
+                                class="text-decoration-none">
+                                {{ pred.student_name }}
+                            </a>
+                        </td>
+                        <td>{{ pred.previous_exam_marks }}%</td>
+                        <td class="fw-bold text-primary-dark">{{ pred.predicted_final_marks }} / 100</td>
+                        <td>
+                            {% if act is not none %}
+                            <span class="fw-bold text-success">{{ act }} / 100</span>
+                            {% else %}
+                            <span class="text-muted small">Pending</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ pred.attendance_percentage }}%</td>
+                        <td>
+                            <span class="badge {{ get_status_badge_class(pred.performance_status) }}">
+                                {{ pred.performance_status }}
+                            </span>
+                        </td>
+                        <td class="small text-muted">{{ pred.model_name }}</td>
+                        <td class="small text-muted">{{ pred.predicted_at }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted py-4">
+                            No predictions saved yet. Run a prediction above to record your first result.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script id="predictionChartData" type="application/json">{{ comparison_chart_data | tojson }}</script>
+{% endblock %}

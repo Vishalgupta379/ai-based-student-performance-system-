@@ -1,0 +1,461 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if not student %}
+<div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-5">
+        <h2 class="h5 fw-bold text-primary-dark">No Linked Academic Record</h2>
+        <p class="text-muted mb-0">Contact your administrator to link your account to your student record.</p>
+    </div>
+</div>
+{% else %}
+
+<!-- 1. My Academic Overview -->
+<section id="overview" class="mb-4">
+    <div class="card border-0 shadow-sm mb-4 bg-primary text-white">
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="detail-avatar"><i class="bi bi-mortarboard-fill"></i></div>
+                <div>
+                    <h2 class="h4 fw-bold mb-0">{{ student.student_name }}</h2>
+                    <div class="small opacity-75">
+                        Student ID: <strong>{{ student.student_id }}</strong> &bull; {{ student.class_name }}
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <span class="badge bg-white text-primary px-3 py-2 fs-6">{{ warning_info.risk_level }}</span>
+                <a href="{{ url_for('simulator_page') }}" class="btn btn-light btn-sm text-primary fw-semibold">
+                    <i class="bi bi-sliders me-1"></i> Full Simulator
+                </a>
+                <a href="{{ url_for('chatbot_page') }}" class="btn btn-outline-light btn-sm fw-semibold">
+                    <i class="bi bi-chat-dots-fill me-1"></i> Full Chatbot
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card border-0 shadow-sm h-100">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-label">Current Exam Avg</div>
+                        <div class="stat-value">{{ student.previous_exam_marks }}%</div>
+                        <div class="stat-subtext">Assignments: {{ student.assignment_marks }}%</div>
+                    </div>
+                    <div class="stat-icon bg-primary-subtle text-primary"><i class="bi bi-bar-chart-line-fill"></i></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card border-0 shadow-sm h-100">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-label">Attendance</div>
+                        <div class="stat-value">{{ student.attendance_percentage }}%</div>
+                        <div class="stat-subtext">Target: &ge; 75%</div>
+                    </div>
+                    <div class="stat-icon bg-primary-subtle text-primary"><i class="bi bi-calendar-check-fill"></i></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card border-0 shadow-sm h-100">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-label">Study Hours</div>
+                        <div class="stat-value">{{ student.study_hours_per_week }} <span class="fs-6 fw-normal">hrs/wk</span></div>
+                        <div class="stat-subtext">{{ initial_simulation.baseline.daily_study_hours }} hrs/day</div>
+                    </div>
+                    <div class="stat-icon bg-primary-subtle text-primary"><i class="bi bi-clock-fill"></i></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card border-0 shadow-sm h-100">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-label">AI Predicted Final</div>
+                        <div class="stat-value text-primary">{{ initial_simulation.current_prediction }}<span class="fs-6 text-muted">/100</span></div>
+                        <div class="stat-subtext">{{ initial_simulation.model_name }}</div>
+                    </div>
+                    <div class="stat-icon bg-primary-subtle text-primary"><i class="bi bi-cpu-fill"></i></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 2. My Subject-Wise Analysis -->
+<section id="subjects" class="mb-4">
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <div>
+                        <h2 class="h6 fw-bold text-primary-dark mb-0">My Subject-Wise Analysis</h2>
+                        <small class="text-muted">Subject averages compared with class average</small>
+                    </div>
+                    <div class="d-flex gap-1">
+                        {% if recommendations_info.strongest_subject %}
+                        <span class="badge bg-success-subtle text-success">Best: {{ recommendations_info.strongest_subject.subject_code }}</span>
+                        {% endif %}
+                        {% if recommendations_info.weakest_subject %}
+                        <span class="badge bg-danger-subtle text-danger">Weakest: {{ recommendations_info.weakest_subject.subject_code }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container" style="height: 240px;">
+                        <canvas id="studentSubjectChart"></canvas>
+                    </div>
+                    <div class="table-responsive mt-3">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Subject</th>
+                                    <th>Average</th>
+                                    <th>Standing</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for sub in subject_summary %}
+                                <tr>
+                                    <td><span class="badge bg-primary-subtle text-primary me-1">{{ sub.subject_code }}</span>{{ sub.subject_name }}</td>
+                                    <td class="fw-semibold">{{ sub.avg_percentage }}%</td>
+                                    <td>
+                                        {% if sub.avg_percentage >= 75 %}
+                                        <span class="badge bg-success-subtle text-success">Strong</span>
+                                        {% elif sub.avg_percentage >= 60 %}
+                                        <span class="badge bg-warning-subtle text-warning-emphasis">Needs Practice</span>
+                                        {% else %}
+                                        <span class="badge bg-danger-subtle text-danger">Needs Improvement</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h2 class="h6 fw-bold text-primary-dark mb-0">My Exam Progression Trend</h2>
+                    <small class="text-muted">Performance across Midterm 1, Midterm 2, and Pre-Final</small>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container" style="height: 240px;">
+                        <canvas id="studentExamChart"></canvas>
+                    </div>
+                    <div class="mt-3 small">
+                        <strong>Subjects Needing Improvement (&lt; 75%):</strong>
+                        {% if weak_subjects %}
+                            {% for ws in weak_subjects %}
+                                <span class="badge bg-danger-subtle text-danger me-1">{{ ws.subject_name }} ({{ ws.avg_percentage }}%)</span>
+                            {% endfor %}
+                        {% else %}
+                            <span class="text-success fw-semibold">All subjects are at or above 75%!</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 3. AI-Based Marks Prediction & 6. Early Warning System -->
+<section id="prediction" class="mb-4">
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <div>
+                        <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-cpu-fill text-primary me-2"></i>AI-Based Marks Prediction</h2>
+                        <small class="text-muted">{{ initial_simulation.prediction_label }}</small>
+                    </div>
+                    <form method="POST" action="{{ url_for('predict_performance') }}" class="m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="student_id" value="{{ student.id }}">
+                        <button type="submit" class="btn btn-primary btn-sm">Save Prediction</button>
+                    </form>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 text-center mb-3">
+                        <div class="col-4">
+                            <div class="p-3 rounded bg-primary-subtle">
+                                <div class="small text-primary-emphasis fw-semibold">Predicted Final</div>
+                                <div class="fs-3 fw-bold text-primary-dark">{{ initial_simulation.current_prediction }}/100</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-3 rounded bg-light border">
+                                <div class="small text-muted fw-semibold">Previous Exam</div>
+                                <div class="fs-4 fw-bold text-dark">{{ student.previous_exam_marks }}%</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-3 rounded bg-light border">
+                                <div class="small text-muted fw-semibold">Saved Forecast</div>
+                                <div class="fs-5 fw-bold text-dark">
+                                    {% if latest_prediction %}{{ latest_prediction.predicted_final_marks }}/100{% else %}Not saved{% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="small text-muted">
+                        <strong>Factors influencing your prediction:</strong>
+                        Attendance ({{ student.attendance_percentage }}%), Previous Exam Marks ({{ student.previous_exam_marks }}%),
+                        Assignment Average ({{ student.assignment_marks }}%), and Study Hours ({{ student.study_hours_per_week }} hrs/week).
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6" id="warnings">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Early Warning System</h2>
+                    <span class="badge {{ warning_info.risk_badge_class }}">{{ warning_info.risk_level }}</span>
+                </div>
+                <div class="card-body">
+                    {% if warning_info.warnings %}
+                    <ul class="list-group list-group-flush">
+                        {% for w in warning_info.warnings %}
+                        <li class="list-group-item px-0 py-2 small">
+                            <strong class="text-danger">{{ w.title }}:</strong> {{ w.message }}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-check-circle-fill text-success fs-3 d-block mb-2"></i>
+                        You are currently On Track with zero academic risk flags.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 4. Embedded What-If Performance Simulator -->
+<section id="simulator-section" class="mb-4">
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-sliders text-primary me-2"></i>What-If Performance Simulator</h2>
+                <small class="text-muted">Experiment safely without changing your stored database marks</small>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" id="simResetBtn" class="btn btn-outline-primary btn-sm">Reset to Actual</button>
+                <a href="{{ url_for('simulator_page') }}" class="btn btn-primary btn-sm">Open Full Simulator</a>
+            </div>
+        </div>
+        <div class="card-body">
+            <input type="hidden" id="simStudentSelect" value="{{ student.student_id }}">
+            <div id="simError" class="alert alert-danger py-2 small d-none"></div>
+            <div class="row g-4 align-items-center">
+                <div class="col-lg-6">
+                    {% set b = initial_simulation.baseline %}
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small fw-semibold mb-1">
+                            <label for="simAttendance">Attendance (%)</label>
+                            <span class="badge bg-primary" id="simAttendanceVal">{{ b.attendance_percentage }}%</span>
+                        </div>
+                        <input type="range" class="form-range sim-slider" id="simAttendance" min="0" max="100" step="0.5" value="{{ b.attendance_percentage }}">
+                    </div>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small fw-semibold mb-1">
+                            <label for="simDailyStudy">Daily Study Hours</label>
+                            <span class="badge bg-primary" id="simDailyStudyVal">{{ b.daily_study_hours }} hrs/day ({{ b.study_hours_per_week }} hrs/wk)</span>
+                        </div>
+                        <input type="range" class="form-range sim-slider" id="simDailyStudy" min="0" max="12" step="0.5" value="{{ b.daily_study_hours }}">
+                    </div>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small fw-semibold mb-1">
+                            <label for="simExamMarks">Previous Exam / Assessment Marks (%)</label>
+                            <span class="badge bg-primary" id="simExamMarksVal">{{ b.previous_exam_marks }}%</span>
+                        </div>
+                        <input type="range" class="form-range sim-slider" id="simExamMarks" min="0" max="100" step="0.5" value="{{ b.previous_exam_marks }}">
+                    </div>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small fw-semibold mb-1">
+                            <label for="simAssignmentMarks">Assignment Average (%)</label>
+                            <span class="badge bg-primary" id="simAssignmentMarksVal">{{ b.assignment_marks }}%</span>
+                        </div>
+                        <input type="range" class="form-range sim-slider" id="simAssignmentMarks" min="0" max="100" step="0.5" value="{{ b.assignment_marks }}">
+                    </div>
+
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text">Target Score</span>
+                        <input type="number" id="simTargetScore" class="form-control" min="0" max="100" step="0.5" value="85">
+                        <button type="button" id="simTargetBtn" class="btn btn-outline-primary">Calculate Needed Marks</button>
+                    </div>
+                    <div class="small text-muted mt-2" id="simTargetResult"></div>
+                </div>
+
+                <div class="col-lg-6">
+                    <div class="row g-2 text-center mb-3">
+                        <div class="col-4">
+                            <div class="p-2 rounded bg-light border">
+                                <div class="small text-muted">Current</div>
+                                <div class="h5 fw-bold mb-0" id="simCurrentScore">{{ initial_simulation.current_prediction }}</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 rounded bg-primary-subtle">
+                                <div class="small text-primary-emphasis">Simulated</div>
+                                <div class="h5 fw-bold text-primary mb-0" id="simSimulatedScore">{{ initial_simulation.simulated_prediction }}</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 rounded border" id="simDiffBox">
+                                <div class="small text-muted">Difference</div>
+                                <div class="h5 fw-bold mb-0" id="simDiffValue">0.00</div>
+                            </div>
+                        </div>
+                    </div>
+                    <span class="badge bg-secondary-subtle text-secondary mb-2" id="simStatusLabel">Unchanged (0.00 marks)</span>
+                    <div class="chart-container" style="height: 200px;">
+                        <canvas id="simulatorChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 5. Personalized Study Recommendations & 7. AI Academic Chatbot -->
+<section id="recommendations" class="mb-4">
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-lightbulb-fill text-primary me-2"></i>Personalized Study Recommendations</h2>
+                    <span class="badge bg-primary-subtle text-primary">Focus: {{ recommendations_info.primary_focus }}</span>
+                </div>
+                <div class="card-body">
+                    <div class="list-group list-group-flush">
+                        {% for rec in recommendations_info.recommendations %}
+                        <div class="list-group-item px-0 py-2">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <strong class="small text-primary-dark">{{ rec.area }}</strong>
+                                <span class="badge {% if rec.priority == 'High' %}bg-danger-subtle text-danger{% elif rec.priority == 'Medium' %}bg-warning-subtle text-warning-emphasis{% else %}bg-success-subtle text-success{% endif %}">{{ rec.priority }}</span>
+                            </div>
+                            <p class="small text-muted mb-0">{{ rec.advice }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6" id="chatbot-section">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-chat-dots-fill text-primary me-2"></i>AI Academic Chatbot</h2>
+                    <a href="{{ url_for('chatbot_page') }}" class="btn btn-outline-primary btn-sm">Full View</a>
+                </div>
+                <div class="card-body d-flex flex-column">
+                    <input type="hidden" id="chatbotStudentId" value="{{ student.student_id }}">
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                        <button type="button" class="btn btn-outline-primary btn-sm chatbot-prompt" data-question="Which subject should I improve?">Weakest subject?</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm chatbot-prompt" data-question="What are my current marks?">My marks?</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm chatbot-prompt" data-question="What should I study this week?">Study plan?</button>
+                    </div>
+                    <div id="chatMessages" class="border rounded p-2 mb-2 flex-grow-1" style="height: 200px; overflow-y: auto; background: #f8fafc;">
+                        <div class="p-2 rounded bg-white border small mb-2">
+                            <strong class="text-primary">EduPredict AI:</strong> Ask about your marks, weak subjects, attendance, or study plan!
+                        </div>
+                        {% for msg in chat_history %}
+                        <div class="p-2 rounded small mb-2 {% if msg.is_user %}bg-primary text-white ms-auto{% else %}bg-white border{% endif %}" style="max-width: 90%;">
+                            <strong>{{ msg.sender }}:</strong> {{ msg.text }}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div id="chatLoading" class="small text-primary mb-1 d-none">Generating response...</div>
+                    <div id="chatError" class="alert alert-danger py-1 small mb-1 d-none"></div>
+                    <form id="chatbotForm" class="d-flex gap-2">
+                        <input type="text" id="chatInput" class="form-control form-control-sm" placeholder="Ask about your marks or study plan..." required>
+                        <button type="submit" id="chatSendBtn" class="btn btn-primary btn-sm">Send</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 8. My Attendance and Assignments -->
+<section id="attendance-assignments">
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h2 class="h6 fw-bold text-primary-dark mb-0">My Attendance History</h2>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container" style="height: 200px;">
+                        <canvas id="studentAttendanceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h2 class="h6 fw-bold text-primary-dark mb-0">Assignments &amp; Upcoming Exams</h2>
+                    <span class="badge bg-warning-subtle text-warning-emphasis">{{ pending_assignments | length }} Pending</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Assignment</th>
+                                    <th>Subject</th>
+                                    <th>Due Date</th>
+                                    <th>Score</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for a in assignments %}
+                                <tr>
+                                    <td class="fw-medium">{{ a.title }}</td>
+                                    <td><span class="badge bg-primary-subtle text-primary">{{ a.subject_code }}</span></td>
+                                    <td class="small text-muted">{{ a.due_date }}</td>
+                                    <td>{% if a.marks_obtained is not none %}{{ a.marks_obtained }}/{{ a.max_marks }}{% else %}--{% endif %}</td>
+                                    <td>
+                                        <span class="badge {% if a.status == 'Graded' %}bg-success-subtle text-success{% elif a.status == 'Pending' %}bg-warning-subtle text-warning-emphasis{% else %}bg-info-subtle text-info-emphasis{% endif %}">
+                                            {{ a.status }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="p-3 border-top small text-muted">
+                        <strong>Exams Schedule:</strong>
+                        {% for ex in upcoming_exams %}
+                            <span class="me-3">{{ ex.exam_name }} ({{ ex.exam_date }})</span>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script id="studentSubjectData" type="application/json">{{ subject_chart_data | tojson }}</script>
+<script id="studentExamData" type="application/json">{{ exam_chart_data | tojson }}</script>
+<script id="studentAttendanceData" type="application/json">{{ attendance_trend_data | tojson }}</script>
+<script id="simulatorInitialData" type="application/json">{{ initial_simulation | tojson }}</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="h5 fw-bold text-primary-dark mb-1">Attendance &amp; Assignments &mdash; {{ student.student_name }} ({{ student.student_id }})</h2>
+    <p class="small text-muted mb-0">Review monthly attendance history, assignment scores, pending deadlines, and exam schedule.</p>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                <h3 class="h6 fw-bold text-primary-dark mb-0">Monthly Attendance Trend</h3>
+                <span class="badge {% if student.attendance_percentage < 75 %}bg-danger-subtle text-danger{% else %}bg-success-subtle text-success{% endif %}">
+                    Overall: {{ student.attendance_percentage }}%
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="chart-container" style="height: 220px;">
+                    <canvas id="studentAttendanceChart"></canvas>
+                </div>
+                <div class="table-responsive mt-3">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr><th>Month</th><th>Attended</th><th>Percentage</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for att in attendance_trend %}
+                            <tr>
+                                <td class="fw-medium">{{ att.month_label }}</td>
+                                <td>{{ att.classes_attended }} / {{ att.total_classes }}</td>
+                                <td class="fw-semibold">{{ att.attendance_percentage }}%</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                <h3 class="h6 fw-bold text-primary-dark mb-0">Assignments</h3>
+                <span class="badge bg-warning-subtle text-warning-emphasis">{{ pending_count }} Pending</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr><th>Title</th><th>Subject</th><th>Due Date</th><th>Marks</th><th>Status</th><th class="text-end">Action</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for a in assignments %}
+                            <tr>
+                                <td class="fw-medium">{{ a.title }}</td>
+                                <td><span class="badge bg-primary-subtle text-primary">{{ a.subject_code }}</span></td>
+                                <td class="small text-muted">{{ a.due_date }}</td>
+                                <td>{% if a.marks_obtained is not none %}{{ a.marks_obtained }} / {{ a.max_marks }}{% else %}--{% endif %}</td>
+                                <td>
+                                    <span class="badge {% if a.status == 'Graded' %}bg-success-subtle text-success{% elif a.status == 'Pending' %}bg-warning-subtle text-warning-emphasis{% else %}bg-info-subtle text-info-emphasis{% endif %}">
+                                        {{ a.status }}
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    {% if a.status == 'Pending' %}
+                                    <form method="POST" action="{{ url_for('student_submit_assignment', assignment_id=a.id) }}" class="d-inline-flex gap-1">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="submission_notes" value="Submitted via Student Portal">
+                                        <button type="submit" class="btn btn-outline-primary btn-sm">Submit</button>
+                                    </form>
+                                    {% elif a.status == 'Submitted' %}
+                                    <span class="small text-muted">Awaiting Grade</span>
+                                    {% else %}
+                                    <span class="small text-success">Graded</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-bottom py-3">
+                <h3 class="h6 fw-bold text-primary-dark mb-0">Examination Schedule</h3>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light"><tr><th>Exam</th><th>Date</th></tr></thead>
+                        <tbody>
+                            {% for ex in upcoming_exams %}
+                            <tr><td class="fw-medium">{{ ex.exam_name }}</td><td class="text-muted small">{{ ex.exam_date }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="studentAttendanceData" type="application/json">{{ attendance_trend_data | tojson }}</script>
+{% endblock %}

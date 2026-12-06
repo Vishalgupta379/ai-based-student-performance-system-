@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-primary text-white py-3">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-person-plus-fill me-2"></i>Create Parent Account</h2>
+            </div>
+            <form method="POST" action="{{ url_for('users_management') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="create_user">
+                <input type="hidden" name="role" value="parent">
+                <input type="hidden" name="next" value="admin_parents_page">
+                <div class="card-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Parent Username</label>
+                            <input type="text" name="username" class="form-control" placeholder="e.g. parent_stu102" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Password (min 6 chars)</label>
+                            <input type="password" name="password" class="form-control" minlength="6" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Primary Child Record</label>
+                        <select name="student_record_id" class="form-select" required>
+                            {% for s in students %}
+                            <option value="{{ s.id }}">{{ s.student_id }} - {{ s.student_name }} ({{ s.class_name }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Create Parent Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-link-45deg text-primary me-1"></i>Link Additional Child to Existing Parent</h2>
+            </div>
+            <form method="POST" action="{{ url_for('users_management') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="link_parent">
+                <input type="hidden" name="next" value="admin_parents_page">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Parent Account</label>
+                        <select name="parent_user_id" class="form-select" required>
+                            {% for p in parents %}
+                            <option value="{{ p.id }}">{{ p.username }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Child Student Record</label>
+                        <select name="student_record_id" class="form-select" required>
+                            {% for s in students %}
+                            <option value="{{ s.id }}">{{ s.student_id }} - {{ s.student_name }} ({{ s.class_name }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary w-100">Link Child to Parent</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+        <h2 class="h6 fw-bold text-primary-dark mb-0">Registered Parent Accounts &amp; Linked Children</h2>
+        <a href="{{ url_for('users_management') }}" class="btn btn-outline-secondary btn-sm">All User Accounts</a>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Parent Username</th>
+                        <th>Linked Children</th>
+                        <th>Created</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in parents %}
+                    <tr>
+                        <td class="fw-semibold text-primary">{{ p.username }}</td>
+                        <td>
+                            {% for child in parent_links.get(p.id, []) %}
+                            <span class="badge bg-success-subtle text-success me-1">{{ child.student_id }} - {{ child.student_name }}</span>
+                            {% else %}
+                            <span class="text-muted small">No child linked</span>
+                            {% endfor %}
+                        </td>
+                        <td class="small text-muted">{{ p.created_at }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3" class="text-center py-4 text-muted">No parent accounts found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

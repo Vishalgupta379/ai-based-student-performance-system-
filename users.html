@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-primary text-white py-3">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-person-plus-fill me-2"></i>Create User Account</h2>
+            </div>
+            <form method="POST" action="{{ url_for('users_management') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="create_user">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="full_name" class="form-label fw-medium">Full Name</label>
+                        <input type="text" class="form-control" id="full_name" name="full_name"
+                            placeholder="e.g., Dr. Kavita Rao">
+                    </div>
+                    <div class="mb-3">
+                        <label for="email" class="form-label fw-medium">Email Address</label>
+                        <input type="email" class="form-control" id="email" name="email"
+                            placeholder="user@edupredict.edu">
+                    </div>
+                    <div class="mb-3">
+                        <label for="username" class="form-label fw-medium">Username</label>
+                        <input type="text" class="form-control" id="username" name="username"
+                            placeholder="Unique username" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="password" class="form-label fw-medium">Password (min 6 chars)</label>
+                        <input type="password" class="form-control" id="password" name="password" minlength="6"
+                            required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="role" class="form-label fw-medium">Role</label>
+                        <select class="form-select" id="role" name="role" required>
+                            <option value="teacher">Teacher</option>
+                            <option value="student">Student</option>
+                            <option value="parent">Parent</option>
+                            <option value="admin">Admin</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="student_record_id" class="form-label fw-medium">Linked Student (Student / Parent
+                            role)</label>
+                        <select class="form-select" id="student_record_id" name="student_record_id">
+                            <option value="">-- Not linked (Admin/Teacher) --</option>
+                            {% for s in students %}
+                            <option value="{{ s.id }}">{{ s.student_id }} - {{ s.student_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-shield-check me-1"></i> Create Account
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-link-45deg me-1 text-primary"></i>Link
+                    Parent to Child</h2>
+            </div>
+            <form method="POST" action="{{ url_for('users_management') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="link_parent">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="parent_user_id" class="form-label fw-medium">Parent Account</label>
+                        <select class="form-select" id="parent_user_id" name="parent_user_id" required>
+                            {% for u in users if u.role == 'parent' %}
+                            <option value="{{ u.id }}">{{ u.username }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="link_student_id" class="form-label fw-medium">Student Record</label>
+                        <select class="form-select" id="link_student_id" name="student_record_id" required>
+                            {% for s in students %}
+                            <option value="{{ s.id }}">{{ s.student_id }} - {{ s.student_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary w-100">Link Child Account</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0"><i
+                        class="bi bi-person-check me-1 text-primary"></i>Authorize Teacher for Student</h2>
+            </div>
+            <form method="POST" action="{{ url_for('users_management') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="link_teacher">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="teacher_user_id" class="form-label fw-medium">Teacher Account</label>
+                        <select class="form-select" id="teacher_user_id" name="teacher_user_id" required>
+                            {% for u in users if u.role == 'teacher' %}
+                            <option value="{{ u.id }}">{{ u.username }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="teacher_student_id" class="form-label fw-medium">Student Record</label>
+                        <select class="form-select" id="teacher_student_id" name="student_record_id" required>
+                            {% for s in students %}
+                            <option value="{{ s.id }}">{{ s.student_id }} - {{ s.student_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary w-100">Authorize Student</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-book me-1 text-primary"></i>Assign Subject
+                    to Teacher</h2>
+            </div>
+            <form method="POST" action="{{ url_for('users_management') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="link_teacher_subject">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="teacher_sub_user_id" class="form-label fw-medium">Teacher Account</label>
+                        <select class="form-select" id="teacher_sub_user_id" name="teacher_user_id" required>
+                            {% for u in users if u.role == 'teacher' %}
+                            <option value="{{ u.id }}">{{ u.username }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="teacher_subject_id" class="form-label fw-medium">Subject</label>
+                        <select class="form-select" id="teacher_subject_id" name="subject_id" required>
+                            {% for sub in all_subjects %}
+                            <option value="{{ sub.id }}">{{ sub.subject_code }} - {{ sub.subject_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-outline-primary w-100">Assign Subject</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">Registered User Accounts</h2>
+                <small class="text-muted">Passwords are stored securely as salted PBKDF2-SHA256 hashes in SQLite (hashes
+                    are never exposed)</small>
+            </div>
+            {% if generated_temp_pw %}
+            <div
+                class="alert alert-warning rounded-0 mb-0 small d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <i class="bi bi-key-fill me-1"></i>
+                    <strong>One-Time Temporary Password for {{ generated_temp_pw.username }}:</strong>
+                    <code
+                        class="fs-6 px-2 py-1 bg-white rounded border ms-1">{{ generated_temp_pw.temp_password }}</code>
+                    <span class="ms-2 text-muted">(Shown once; user will be required to change it after login.)</span>
+                </div>
+            </div>
+            {% endif %}
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Account</th>
+                                <th>Role</th>
+                                <th>Linked Student / Child</th>
+                                <th>Status</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for u in users %}
+                            <tr class="{% if not u.is_active %}table-secondary opacity-75{% endif %}">
+                                <td>
+                                    <div class="fw-semibold">{{ u.username }}</div>
+                                    <div class="small text-muted">{{ u.full_name or '' }} {% if u.email %}&bull; {{
+                                        u.email }}{% endif %}</div>
+                                </td>
+                                <td>
+                                    <span
+                                        class="badge {% if u.role == 'admin' %}bg-primary{% elif u.role == 'teacher' %}bg-info text-dark{% elif u.role == 'parent' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                        {{ u.role | capitalize }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if u.role == 'parent' %}
+                                    {% set kids = parent_links.get(u.id, []) %}
+                                    {% if kids %}
+                                    {% for k in kids %}
+                                    <span class="badge bg-primary-subtle text-primary">{{ k.student_id }} - {{
+                                        k.student_name }}</span>
+                                    {% endfor %}
+                                    {% else %}
+                                    <span class="text-muted small">No child linked</span>
+                                    {% endif %}
+                                    {% elif u.role == 'teacher' %}
+                                    {% set assigned = teacher_links.get(u.id, []) %}
+                                    {% set subjs = teacher_subject_links.get(u.id, []) %}
+                                    <div class="mb-1">
+                                        {% if assigned %}
+                                        {% for a in assigned %}
+                                        <span class="badge bg-info-subtle text-info-emphasis">{{ a.student_id }} - {{
+                                            a.student_name }}</span>
+                                        {% endfor %}
+                                        {% else %}
+                                        <span class="text-muted small">No students assigned</span>
+                                        {% endif %}
+                                    </div>
+                                    <div>
+                                        {% if subjs %}
+                                        {% for sb in subjs %}
+                                        <span class="badge bg-primary-subtle text-primary">{{ sb.subject_code }}</span>
+                                        {% endfor %}
+                                        {% endif %}
+                                    </div>
+                                    {% elif u.linked_student_id %}
+                                    {{ u.linked_student_id }} - {{ u.linked_student_name }}
+                                    {% else %}
+                                    <span class="text-muted small">N/A</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span
+                                        class="badge {% if u.is_active %}bg-success-subtle text-success{% else %}bg-secondary{% endif %}">
+                                        {{ 'Active' if u.is_active else 'Deactivated' }}
+                                    </span>
+                                    {% if u.must_change_password %}
+                                    <div class="mt-1"><span class="badge bg-warning-subtle text-warning-emphasis">Temp
+                                            Password Pending</span></div>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                        <form method="POST"
+                                            action="{{ url_for('admin_reset_user_password', user_id=u.id) }}"
+                                            class="d-inline-flex align-items-center gap-1">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <input type="hidden" name="mode" value="manual">
+                                            <input type="password" name="new_password" minlength="6"
+                                                class="form-control form-control-sm" style="width: 130px;"
+                                                placeholder="New password" required>
+                                            <button type="submit" class="btn btn-sm btn-outline-primary">Set</button>
+                                        </form>
+                                        <form method="POST"
+                                            action="{{ url_for('admin_reset_user_password', user_id=u.id) }}"
+                                            class="d-inline">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <input type="hidden" name="mode" value="generate_temp">
+                                            <button type="submit"
+                                                class="btn btn-sm btn-outline-warning text-dark">Generate Temp</button>
+                                        </form>
+                                        {% if u.id != session.get('user_id') %}
+                                        <form method="POST"
+                                            action="{{ url_for('admin_toggle_user_status', user_id=u.id) }}"
+                                            class="d-inline">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit"
+                                                class="btn btn-sm {% if u.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                                                {{ 'Deactivate' if u.is_active else 'Activate' }}
+                                            </button>
+                                        </form>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

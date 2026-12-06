@@ -1,0 +1,348 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Teacher Profile & Assigned Subjects -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="h6 fw-bold text-primary-dark mb-1">
+                <i class="bi bi-easel2-fill text-primary me-2"></i>Welcome, {{ session.get('username') | capitalize }}
+            </h2>
+            <div class="small text-muted">
+                <strong>Assigned Subjects:</strong>
+                {% if assigned_subjects %}
+                    {% for sub in assigned_subjects %}
+                        <span class="badge bg-primary-subtle text-primary me-1">{{ sub.subject_code }} - {{ sub.subject_name }}</span>
+                    {% endfor %}
+                {% else %}
+                    <span class="text-warning">No subjects assigned yet.</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('add_student_route') }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-person-plus-fill me-1"></i> Add Student
+            </a>
+            <a href="{{ url_for('predict_performance') }}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-cpu-fill me-1"></i> Predict Marks
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card border-0 shadow-sm h-100">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Assigned Students</div>
+                    <div class="stat-value">{{ stats.total_students }}</div>
+                    <div class="stat-subtext">Authorized student scope</div>
+                </div>
+                <div class="stat-icon bg-primary-subtle text-primary"><i class="bi bi-people-fill"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card border-0 shadow-sm h-100">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Average Marks</div>
+                    <div class="stat-value">{{ stats.avg_exam_marks }}%</div>
+                    <div class="stat-subtext">Assignments: {{ stats.avg_assignment_marks }}%</div>
+                </div>
+                <div class="stat-icon bg-primary-subtle text-primary"><i class="bi bi-bar-chart-line-fill"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card border-0 shadow-sm h-100">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Average Attendance</div>
+                    <div class="stat-value">{{ stats.avg_attendance }}%</div>
+                    <div class="stat-subtext">Study Avg: {{ stats.avg_study_hours }} hrs/wk</div>
+                </div>
+                <div class="stat-icon bg-primary-subtle text-primary"><i class="bi bi-calendar-check-fill"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card border-0 shadow-sm h-100">
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Early Warnings</div>
+                    <div class="stat-value {% if at_risk_count > 0 %}text-danger{% else %}text-success{% endif %}">{{ at_risk_count }}</div>
+                    <div class="stat-subtext">Assigned students at risk</div>
+                </div>
+                <div class="stat-icon {% if at_risk_count > 0 %}bg-danger-subtle text-danger{% else %}bg-success-subtle text-success{% endif %}">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">Assigned Students Performance Overview</h2>
+            </div>
+            <div class="card-body">
+                <div class="chart-container" style="height: 250px;">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0">Exam Progression Across Assigned Cohort</h2>
+            </div>
+            <div class="card-body">
+                <div class="chart-container" style="height: 250px;">
+                    <canvas id="examTrendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Manage Marks, Attendance & Assignments (Scoped to Assigned Students & Subjects) -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-4" id="manage-marks">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-journal-check text-primary me-1"></i>Add / Update Exam Marks</h2>
+            </div>
+            <form method="POST" action="{{ url_for('teacher_marks_manage') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="card-body">
+                    <div class="mb-2">
+                        <label class="form-label small fw-medium">Student</label>
+                        <select name="student_record_id" class="form-select form-select-sm" required>
+                            {% for s in students %}
+                            <option value="{{ s.id }}">{{ s.student_id }} - {{ s.student_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-medium">Assigned Subject</label>
+                        <select name="subject_id" class="form-select form-select-sm" required>
+                            {% for sub in assigned_subjects %}
+                            <option value="{{ sub.id }}">{{ sub.subject_code }} - {{ sub.subject_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-medium">Exam</label>
+                            <select name="exam_id" class="form-select form-select-sm" required>
+                                {% for ex in all_exams %}
+                                <option value="{{ ex.id }}">{{ ex.exam_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-medium">Marks (%)</label>
+                            <input type="number" name="marks_obtained" step="0.1" min="0" max="100" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Save Exam Mark</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-4" id="manage-attendance">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-calendar2-check text-primary me-1"></i>Record / Update Attendance</h2>
+            </div>
+            <form method="POST" action="{{ url_for('teacher_attendance_manage') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="card-body">
+                    <div class="mb-2">
+                        <label class="form-label small fw-medium">Student</label>
+                        <select name="student_record_id" class="form-select form-select-sm" required>
+                            {% for s in students %}
+                            <option value="{{ s.id }}">{{ s.student_id }} - {{ s.student_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-medium">Month</label>
+                        <select name="month_label" class="form-select form-select-sm" required>
+                            <option value="Aug">Aug</option>
+                            <option value="Sep">Sep</option>
+                            <option value="Oct">Oct</option>
+                            <option value="Nov">Nov</option>
+                            <option value="Dec">Dec</option>
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-medium">Attended</label>
+                            <input type="number" name="classes_attended" min="0" value="18" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-medium">Total Classes</label>
+                            <input type="number" name="total_classes" min="1" value="20" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Save Attendance</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-4" id="manage-assignments">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-list-task text-primary me-1"></i>Add / Grade Assignment</h2>
+            </div>
+            <form method="POST" action="{{ url_for('teacher_assignments_manage') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="card-body">
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-medium">Student</label>
+                            <select name="student_record_id" class="form-select form-select-sm" required>
+                                {% for s in students %}
+                                <option value="{{ s.id }}">{{ s.student_id }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-medium">Subject</label>
+                            <select name="subject_id" class="form-select form-select-sm" required>
+                                {% for sub in assigned_subjects %}
+                                <option value="{{ sub.id }}">{{ sub.subject_code }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-medium">Title</label>
+                        <input type="text" name="title" class="form-control form-control-sm" placeholder="e.g., Unit 3 Assignment" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-medium">Marks (optional)</label>
+                            <input type="number" name="marks_obtained" step="0.1" min="0" max="100" class="form-control form-control-sm" placeholder="Leave blank = Pending">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-medium">Due Date</label>
+                            <input type="date" name="due_date" value="2026-12-10" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Save Assignment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Early Warnings & Recommendations for Assigned Students -->
+<div class="row g-4 mb-4" id="early-warnings">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Early Warnings (Assigned Students)</h2>
+            </div>
+            <div class="card-body">
+                {% if early_warning_students %}
+                    {% for item in early_warning_students %}
+                    <div class="border-bottom pb-2 mb-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <strong>{{ item.student.student_name }} ({{ item.student.student_id }})</strong>
+                            <span class="badge {{ item.warning.risk_badge_class }}">{{ item.warning.risk_level }}</span>
+                        </div>
+                        <div class="small text-muted mt-1">
+                            {% for w in item.warning.warnings %}{{ w.title }}{% if not loop.last %}, {% endif %}{% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-muted small">No assigned students currently flagged.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-bottom py-3">
+                <h2 class="h6 fw-bold text-primary-dark mb-0"><i class="bi bi-lightbulb-fill text-primary me-2"></i>Study Recommendations</h2>
+            </div>
+            <div class="card-body">
+                {% if early_warning_students %}
+                    {% for item in early_warning_students %}
+                    <div class="border-bottom pb-2 mb-2 small">
+                        <strong class="text-primary-dark">{{ item.student.student_name }}:</strong>
+                        {{ item.recommendations.recommendations[0].advice }}
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-muted small">All assigned students are performing strongly.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Assigned Students Table -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+        <h2 class="h6 fw-bold text-primary-dark mb-0">My Assigned Students</h2>
+        <a href="{{ url_for('students_list') }}" class="btn btn-outline-primary btn-sm">Full Directory</a>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Class</th>
+                        <th>Attendance</th>
+                        <th>Exam Avg</th>
+                        <th>Assignments</th>
+                        <th>Risk</th>
+                        <th>AI Prediction</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for student in students %}
+                    {% set pred = latest_predictions.get(student.id) %}
+                    {% set warn = student_analytics[student.id].warning %}
+                    <tr>
+                        <td><span class="badge bg-primary-subtle text-primary">{{ student.student_id }}</span></td>
+                        <td class="fw-medium">{{ student.student_name }}</td>
+                        <td>{{ student.class_name }}</td>
+                        <td>{{ student.attendance_percentage }}%</td>
+                        <td>{{ student.previous_exam_marks }}%</td>
+                        <td>{{ student.assignment_marks }}%</td>
+                        <td><span class="badge {{ warn.risk_badge_class }}">{{ warn.risk_level }}</span></td>
+                        <td>{% if pred %}{{ pred.predicted_final_marks }}/100{% else %}Pending{% endif %}</td>
+                        <td class="text-end">
+                            <a href="{{ url_for('student_detail', record_id=student.id) }}" class="btn btn-sm btn-outline-primary">View</a>
+                            <a href="{{ url_for('edit_student_route', record_id=student.id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                            <a href="{{ url_for('predict_performance', student_id=student.id) }}" class="btn btn-sm btn-primary">Predict</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script id="chartData" type="application/json">{{ chart_data | tojson }}</script>
+<script id="examTrendData" type="application/json">{{ exam_trend_data | tojson }}</script>
+{% endblock %}
